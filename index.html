@@ -1,3 +1,5 @@
+<html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CreditFlow · credit operations desk</title>
@@ -170,6 +172,8 @@ body{font-family:var(--sans);color:var(--ink);background:var(--canvas);font-size
 .note.show{display:block}
 .disc{margin:24px 30px 0;font-size:11px;color:var(--faint);text-align:center;line-height:1.55;max-width:880px;margin-left:auto;margin-right:auto;font-family:var(--mono)}
 </style>
+</head>
+<body>
 
 <div class="wrap">
   <div class="masthead">
@@ -446,3 +450,5 @@ $("reqChanges").addEventListener("click",async()=>{
   setAgent("comp","active");await sleep(600);const d=compute();setAgent("comp","done",`${d.flags.length} flagged`);
   feed(tstamp()+"<span class='k'>orchestrator</span> revised draft routed back to human");});
 </script>
+</body>
+</html>
