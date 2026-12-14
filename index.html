@@ -1,0 +1,439 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CreditFlow · credit operations desk</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+:root{
+  --canvas:#e6e2d8; --ledger:#f7f2e6; --ledger2:#f1ead9; --rule:#ddd2b8; --ruleF:#ece2cc;
+  --ink:#191b20; --ink2:#3a3d45; --muted:#75716a; --faint:#9a948a; --crim:#b01228; --crim2:#8c0e20; --gold:#9a7426;
+  --wire:#15161a; --wire2:#1c1e22; --wline:#2b2d33; --wtext:#cec9be; --wdim:#74716a;
+  --amber:#e3ac3e; --signal:#74b78b; --alert:#e76188;
+  --sans:'IBM Plex Sans',-apple-system,system-ui,sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+  --serif:'Newsreader',Georgia,'Times New Roman',serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:var(--sans);color:var(--ink);background:var(--canvas);font-size:14px;-webkit-font-smoothing:antialiased;line-height:1.5;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");}
+.wrap{max-width:1320px;margin:0 auto;padding:0 0 60px}
+
+/* masthead: dark ledger header */
+.masthead{background:var(--wire);color:#f2efe7;padding:14px 30px;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;
+  border-bottom:3px solid var(--amber)}
+.brand{display:flex;align-items:baseline;gap:14px}
+.brand h1{font-family:var(--serif);font-weight:700;font-size:27px;letter-spacing:-.01em;margin:0;line-height:1}
+.brand .tag{font-family:var(--mono);font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--amber)}
+.mast-mid{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;color:var(--wdim);text-transform:uppercase;display:flex;gap:16px;flex-wrap:wrap}
+.mast-mid b{color:var(--wtext);font-weight:500}
+.live{display:inline-flex;align-items:center;gap:6px;color:var(--signal)}
+.live::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--signal);box-shadow:0 0 0 0 rgba(116,183,139,.6);animation:pulse 1.8s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(116,183,139,.5)}70%{box-shadow:0 0 0 7px rgba(116,183,139,0)}100%{box-shadow:0 0 0 0 rgba(116,183,139,0)}}
+.toggle{display:inline-flex;border:1px solid var(--wline);border-radius:0;overflow:hidden}
+.toggle button{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;border:0;background:transparent;color:var(--wdim);padding:7px 13px;cursor:pointer;transition:.15s}
+.toggle button.on{background:var(--amber);color:#16140d}
+
+.body{padding:24px 30px 0}
+.grid{display:grid;grid-template-columns:312px 1fr;gap:0;align-items:start;border:1px solid var(--rule);background:var(--ledger)}
+@media(max-width:920px){.grid{grid-template-columns:1fr}}
+
+/* left ticket rail */
+.rail{border-right:1px solid var(--rule);padding:0 0 14px}
+@media(max-width:920px){.rail{border-right:0;border-bottom:1px solid var(--rule)}}
+.railhead{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);padding:14px 18px 4px;display:flex;justify-content:space-between}
+.railhead span:last-child{color:var(--faint)}
+.form{padding:4px 18px 0}
+.glabel{font-family:var(--mono);font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);margin:16px 0 6px;border-bottom:1px solid var(--ruleF);padding-bottom:4px}
+.glabel:first-child{margin-top:8px}
+.field{margin-top:10px}
+.field label{display:block;font-family:var(--mono);font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.field input{width:100%;font-family:var(--sans);font-size:13px;color:var(--ink);background:transparent;border:0;border-bottom:1.5px solid var(--rule);border-radius:0;padding:5px 2px;outline:none;transition:.15s}
+.field input:focus{border-bottom-color:var(--gold)}
+.field.money input{font-family:var(--mono);font-size:12.5px;font-feature-settings:"tnum"}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.affix input{padding-left:13px}
+.affix{position:relative}
+.affix::before{content:"$";position:absolute;left:0;bottom:6px;color:var(--faint);font-family:var(--mono);font-size:11px}
+.run{margin-top:20px;width:100%;font-family:var(--mono);font-weight:600;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#fff;background:var(--crim);border:0;border-radius:0;padding:12px;cursor:pointer;transition:.15s}
+.run:hover{background:var(--crim2)}
+.run:disabled{opacity:.5;cursor:default}
+.reset{display:block;text-align:center;margin-top:9px;font-family:var(--mono);font-size:10px;letter-spacing:.04em;color:var(--muted);background:none;border:0;cursor:pointer;width:100%;text-transform:uppercase}
+.reset:hover{color:var(--crim)}
+
+/* right zone */
+.zone{padding:0}
+/* wire console (dark) */
+.wire{background:var(--wire);color:var(--wtext);margin:14px 16px 0;border:1px solid var(--wline);
+  background-image:repeating-linear-gradient(0deg,transparent 0,transparent 27px,rgba(255,255,255,.012) 27px,rgba(255,255,255,.012) 28px)}
+.wirehead{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--wline);font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--amber)}
+.wirehead .st{color:var(--wdim)}
+.orchline{font-family:var(--mono);font-size:12px;padding:11px 14px 6px;color:var(--wtext);opacity:0;transition:.3s}
+.orchline.show{opacity:1}
+.orchline .m{color:var(--amber);font-weight:600}
+.cur{display:inline-block;width:8px;height:14px;background:var(--amber);margin-left:3px;vertical-align:-2px;animation:blink 1s step-end infinite}
+@keyframes blink{50%{opacity:0}}
+.prog{display:flex;align-items:center;gap:10px;padding:2px 14px 8px;font-family:var(--mono);font-size:10px;color:var(--wdim)}
+.segs{display:flex;gap:3px}
+.seg{width:30px;height:5px;background:var(--wline);transition:.3s}
+.seg.on{background:var(--amber)}
+.alist{padding:2px 14px 8px;font-family:var(--mono);font-size:11.5px;display:flex;flex-direction:column;gap:3px}
+.aln{display:flex;align-items:baseline;gap:0;color:var(--wdim);opacity:.5;transition:.25s}
+.aln.active,.aln.done{opacity:1}
+.aln .ai{color:var(--wdim);width:26px;flex:none}
+.aln .an{color:var(--wtext);min-width:158px}
+.aln.active .an{color:var(--amber)}
+.aln .ad{color:var(--wline);flex:1;overflow:hidden;white-space:nowrap;letter-spacing:1px}
+.aln .as{flex:none;padding-left:8px}
+.aln .as .ok{color:var(--signal)} .aln .as .wk{color:var(--amber)} .aln .as .q{color:var(--wdim)}
+.aln .res{color:var(--wdim);padding-left:10px;flex:none;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.blk{display:inline-block;width:7px;height:12px;background:var(--amber);margin-left:5px;vertical-align:-1px;animation:blink 1s step-end infinite}
+
+.spread{display:none;margin:4px 14px 10px;border:1px solid var(--wline)}
+.spread.show{display:block}
+.spread .sh{font-family:var(--mono);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--amber);padding:7px 12px;border-bottom:1px solid var(--wline)}
+.srow{display:grid;grid-template-columns:1.5fr 1fr auto;gap:10px;padding:6px 12px;font-family:var(--mono);font-size:11.5px;border-bottom:1px solid rgba(255,255,255,.05)}
+.srow:last-child{border-bottom:0}
+.srow .sk{color:var(--wdim)} .srow .sv{color:var(--wtext);text-align:right;font-feature-settings:"tnum"}
+.bchip{justify-self:end;font-size:9px;letter-spacing:.06em;text-transform:uppercase;padding:1px 7px}
+.b-strong{color:var(--signal);border:1px solid rgba(116,183,139,.4)} .b-ok{color:var(--amber);border:1px solid rgba(227,172,62,.4)} .b-watch{color:var(--alert);border:1px solid rgba(231,97,136,.4)}
+
+.feed{font-family:var(--mono);font-size:11px;color:var(--wdim);padding:8px 14px 12px;line-height:1.7;border-top:1px solid var(--wline);max-height:200px;overflow:auto}
+.feed .t{color:#56544e} .feed .k{color:var(--amber)} .feed .ok{color:var(--signal)} .feed .fl{color:var(--alert)}
+.feed div{opacity:0;animation:fade .3s forwards}
+@keyframes fade{to{opacity:1}}
+.empty{margin:14px 16px;padding:34px 18px;text-align:center;color:var(--muted);border:1px dashed var(--rule)}
+.empty .big{font-family:var(--serif);font-size:36px;color:var(--ink);opacity:.14;margin-bottom:6px}
+.empty b{color:var(--ink2)}
+
+/* memo: ledger document */
+.memo{display:none;position:relative;background:var(--ledger);margin:18px 16px 16px;padding:0;
+  box-shadow:0 14px 40px -26px rgba(25,27,32,.5);border:1px solid var(--rule)}
+.memo.show{display:block;animation:rise .45s ease}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.memo::before,.memo::after{content:"";position:absolute;width:14px;height:14px;border:1.5px solid var(--rule)}
+.memo::before{top:8px;left:8px;border-right:0;border-bottom:0}
+.memo::after{top:8px;right:8px;border-left:0;border-bottom:0}
+.mpad{padding:22px 30px 22px 42px;position:relative}
+.mpad::before{content:"";position:absolute;left:30px;top:0;bottom:0;width:1px;background:rgba(176,18,40,.22)}
+.letter{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;padding-bottom:12px;border-bottom:2px solid var(--ink)}
+.lh-org{font-family:var(--serif);font-weight:700;font-size:19px;line-height:1}
+.lh-sub{font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-top:5px}
+.lh-meta{text-align:right;font-family:var(--mono);font-size:9.5px;color:var(--muted);line-height:1.8;font-feature-settings:"tnum"}
+.lh-meta b{color:var(--ink2)}
+.mhead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding:14px 0 12px;border-bottom:1px solid var(--ruleF)}
+.mt{font-family:var(--serif);font-weight:600;font-size:25px;line-height:1.08}
+.mt small{display:block;font-family:var(--mono);font-size:9.5px;letter-spacing:.04em;text-transform:none;color:var(--muted);margin-top:5px;font-weight:400}
+.ratingbox{text-align:right;flex:none;border:1.5px solid var(--ink);padding:8px 14px}
+.ratingbox .rv{font-family:var(--serif);font-weight:700;font-size:25px;line-height:1}
+.ratingbox .rl{font-family:var(--mono);font-size:8px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:3px}
+.pill{display:inline-block;font-family:var(--mono);font-size:8.5px;letter-spacing:.07em;text-transform:uppercase;padding:2px 8px;margin-top:6px}
+.pill.sat{color:var(--signal);border:1px solid rgba(58,120,80,.5);background:rgba(58,120,80,.08)}
+.pill.acc{color:var(--gold);border:1px solid rgba(154,116,38,.5);background:rgba(154,116,38,.08)}
+.pill.watch{color:var(--crim);border:1px solid rgba(176,18,40,.4);background:rgba(176,18,40,.06)}
+.mbody{columns:2;column-gap:34px;padding:14px 0 4px}
+@media(max-width:760px){.mbody{columns:1}}
+.sec{break-inside:avoid;margin-bottom:13px}
+.sec h3{font-family:var(--mono);font-weight:600;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);margin:0 0 5px}
+.sec p{font-family:var(--serif);font-size:13.5px;line-height:1.5;margin:0;color:var(--ink2)}
+.sec .num{font-family:var(--mono);font-size:11.5px;color:var(--ink);font-feature-settings:"tnum"}
+.flag{color:var(--crim)}
+.sources{padding:10px 0 2px;border-top:1px solid var(--ruleF);margin-top:4px}
+.sources b{font-family:var(--mono);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
+.sources ul{margin:8px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:4px 18px}
+.sources li{font-family:var(--mono);font-size:10.5px;color:var(--muted);padding-left:14px;position:relative}
+.sources li::before{content:"›";position:absolute;left:0;color:var(--gold)}
+.gate{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:14px 30px;background:var(--ledger2);border-top:1px solid var(--rule)}
+.gate .gl{font-family:var(--mono);font-size:10.5px;letter-spacing:.02em;color:var(--ink2)}
+.gate .gl b{color:var(--crim)}
+.gate .btns{display:flex;gap:10px}
+.gate button{font-family:var(--mono);font-weight:600;font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:9px 16px;cursor:pointer;border:1.5px solid}
+.changes{background:transparent;border-color:var(--rule);color:var(--ink2)} .changes:hover{border-color:var(--crim);color:var(--crim)}
+.approve{background:var(--ink);border-color:var(--ink);color:#fff} .approve:hover{background:#000}
+.gate.locked .btns{display:none} .gate.locked .gl b{color:var(--signal)}
+.stamp{position:absolute;top:70px;right:42px;width:120px;height:120px;border-radius:50%;display:grid;place-items:center;text-align:center;
+  color:var(--crim);border:3px solid var(--crim);font-family:var(--serif);transform:scale(0) rotate(-22deg);opacity:0;pointer-events:none;z-index:5;
+  box-shadow:inset 0 0 0 5px rgba(176,18,40,.12)}
+.stamp.show{animation:thunk .55s cubic-bezier(.2,1.3,.5,1) forwards}
+@keyframes thunk{0%{transform:scale(2.4) rotate(-22deg);opacity:0}55%{opacity:1}100%{transform:scale(1) rotate(-10deg);opacity:.82}}
+.stamp .sw{font-weight:700;font-size:21px;letter-spacing:.06em;line-height:1}
+.stamp .sd{font-family:var(--mono);font-size:7px;letter-spacing:.1em;text-transform:uppercase;margin-top:5px}
+.note{font-family:var(--mono);font-size:10px;color:var(--amber);padding:6px 14px 0;display:none}
+.note.show{display:block}
+.disc{margin:24px 30px 0;font-size:11px;color:var(--faint);text-align:center;line-height:1.55;max-width:880px;margin-left:auto;margin-right:auto;font-family:var(--mono)}
+</style>
+
+<div class="wrap">
+  <div class="masthead">
+    <div class="brand"><h1>CreditFlow</h1><span class="tag">credit operations desk</span></div>
+    <div class="mast-mid">
+      <span class="live">wire live</span>
+      <span>division&nbsp; <b>CIBC commercial</b></span>
+      <span>mode&nbsp; <b>read-only · grounded</b></span>
+    </div>
+    <div class="toggle" id="toggle"><button data-mode="demo" class="on">Demo</button><button data-mode="live">Live AI</button></div>
+  </div>
+
+  <div class="body">
+    <div class="grid">
+      <!-- LEFT TICKET -->
+      <div class="rail">
+        <div class="railhead"><span>Request ticket</span><span id="ticketNo">#</span></div>
+        <div class="form">
+          <div class="glabel">Borrower</div>
+          <div class="field"><label>Legal name</label><input id="f_name" value="Maple Ridge Logistics Inc."></div>
+          <div class="row2">
+            <div class="field"><label>Sector</label><input id="f_sector" value="Trucking & logistics"></div>
+            <div class="field money affix"><label>Facility</label><input id="f_facility" value="5,000,000"></div>
+          </div>
+          <div class="field"><label>Purpose</label><input id="f_purpose" value="Acquire 18 tractor units to expand fleet"></div>
+          <div class="glabel">Financial inputs</div>
+          <div class="row2">
+            <div class="field money affix"><label>Rev last yr</label><input id="f_revL" value="41,800,000"></div>
+            <div class="field money affix"><label>Rev this yr</label><input id="f_revN" value="47,300,000"></div>
+          </div>
+          <div class="row2">
+            <div class="field money affix"><label>EBITDA</label><input id="f_ebitda" value="6,150,000"></div>
+            <div class="field money affix"><label>Total debt</label><input id="f_debt" value="14,200,000"></div>
+          </div>
+          <div class="row2">
+            <div class="field money affix"><label>Curr. assets</label><input id="f_ca" value="9,800,000"></div>
+            <div class="field money affix"><label>Curr. liab.</label><input id="f_cl" value="7,100,000"></div>
+          </div>
+          <div class="row2">
+            <div class="field money affix"><label>Debt service</label><input id="f_ds" value="3,050,000"></div>
+            <div class="field money affix"><label>Collateral</label><input id="f_coll" value="7,600,000"></div>
+          </div>
+          <button class="run" id="run">▸ Run CreditFlow</button>
+          <button class="reset" id="reset">reset example</button>
+        </div>
+      </div>
+
+      <!-- RIGHT ZONE -->
+      <div class="zone">
+        <div class="note" id="note"></div>
+        <!-- WIRE -->
+        <div class="wire">
+          <div class="wirehead"><span>◉ Credit wire · agent pipeline</span><span class="st" id="wireHint">idle</span></div>
+          <div class="orchline" id="orchline">manager / orchestrator <span class="m">▸</span> <span id="orchst">idle</span></div>
+          <div class="prog"><span class="segs" id="segs"></span><span id="progNum">0 / 5</span><span style="color:var(--wdim)">specialists</span></div>
+          <div class="alist" id="alist"></div>
+          <div class="spread" id="spread"><div class="sh">financial_analysis.spread() · computed</div><div id="spreadRows"></div></div>
+          <div class="feed" id="feed" style="display:none"></div>
+        </div>
+
+        <div class="empty" id="empty">
+          <div class="big">§</div>
+          Enter a borrower and press <b>Run CreditFlow</b>. A manager agent decomposes the memo,<br>
+          delegates to five specialists over the wire, then files a draft for your approval.
+        </div>
+
+        <!-- MEMO -->
+        <div class="memo" id="memo">
+          <div class="stamp" id="stamp"><div><div class="sw">APPROVED</div><div class="sd">credit officer · sign-off</div></div></div>
+          <div class="mpad">
+            <div class="letter">
+              <div><div class="lh-org">CreditFlow</div><div class="lh-sub">Commercial Credit Memorandum</div></div>
+              <div class="lh-meta"><div>Ref&nbsp; <b id="memoRef">CF-0000-000</b></div><div id="memoDate">-</div><div>prepared by CreditFlow · agentic draft</div></div>
+            </div>
+            <div class="mhead">
+              <div class="mt" id="memoTitle">Borrower<small>for human review</small></div>
+              <div class="ratingbox"><div class="rv" id="ratingV">-</div><div class="rl">indicative grade</div><span class="pill" id="ratingPill"></span></div>
+            </div>
+            <div class="mbody" id="memoBody"></div>
+            <div class="sources"><b>Sources retrieved · RAG</b><ul id="sources"></ul></div>
+          </div>
+          <div class="gate" id="gate">
+            <div class="gl" id="gateLabel"><b>Human in the loop</b>: a credit officer decides. Nothing is final without sign-off.</div>
+            <div class="btns"><button class="changes" id="reqChanges">Request changes</button><button class="approve" id="approve">Approve memo</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="disc">Illustrative academic prototype for the IBM × York Career|Fit program. Figures are computed in-browser from the inputs for demonstration only, not real CIBC data or financial advice. In the design we pitched, these agents run on watsonx Orchestrate and watsonx.ai (Granite models), grounded over the bank's own systems. Not affiliated with CIBC or IBM.</div>
+  </div>
+</div>
+
+<script>
+"use strict";
+let MODE="demo";
+const $=id=>document.getElementById(id);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const num=s=>{const v=parseFloat(String(s).replace(/[^0-9.\-]/g,""));return isNaN(v)?0:v;};
+const money=n=>{const a=Math.abs(n);if(a>=1e9)return "$"+(n/1e9).toFixed(2)+"B";if(a>=1e6)return "$"+(n/1e6).toFixed(1)+"M";if(a>=1e3)return "$"+Math.round(n/1e3)+"K";return "$"+Math.round(n);};
+const pct=x=>(x*100).toFixed(1)+"%";
+const xx=x=>x.toFixed(2)+"×";
+const dots=n=>"·".repeat(Math.max(2,n));
+
+const AGENTS=[
+  {id:"data",fn:"data_retrieval"},
+  {id:"fin",fn:"financial_analysis"},
+  {id:"risk",fn:"risk_covenants"},
+  {id:"draft",fn:"drafting"},
+  {id:"comp",fn:"compliance"}
+];
+
+$("ticketNo").textContent="#"+("000000"+Math.floor(Math.random()*900000+100000)).slice(-6);
+
+$("toggle").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;MODE=b.dataset.mode;
+  [...$("toggle").children].forEach(x=>x.classList.toggle("on",x===b));
+  $("note").className="note"+(MODE==="live"?" show":"");
+  $("note").textContent=MODE==="live"?"live ai asks an LLM to write the memo wording from the computed figures. it needs an api proxy, so the public demo falls back to the on-device draft.":"";});
+
+$("reset").addEventListener("click",()=>{const d={f_name:"Maple Ridge Logistics Inc.",f_sector:"Trucking & logistics",f_facility:"5,000,000",
+  f_purpose:"Acquire 18 tractor units to expand fleet",f_revL:"41,800,000",f_revN:"47,300,000",f_ebitda:"6,150,000",
+  f_debt:"14,200,000",f_ca:"9,800,000",f_cl:"7,100,000",f_ds:"3,050,000",f_coll:"7,600,000"};for(const k in d)$(k).value=d[k];});
+
+function compute(){
+  const revL=num($("f_revL").value),revN=num($("f_revN").value),eb=num($("f_ebitda").value),debt=num($("f_debt").value),
+    ca=num($("f_ca").value),cl=num($("f_cl").value),ds=num($("f_ds").value),coll=num($("f_coll").value),fac=num($("f_facility").value);
+  const growth=revL>0?revN/revL-1:0,margin=revN>0?eb/revN:0,lev=eb>0?debt/eb:99,cur=cl>0?ca/cl:99,dscr=ds>0?eb/ds:99,ltv=coll>0?fac/coll:99;
+  const band=(v,s,o,w,hw)=>{if(hw){if(v<=s)return[2,"b-strong","strong"];if(v<=o)return[1,"b-ok","acceptable"];if(v<=w)return[0,"b-watch","watch"];return[-1,"b-watch","weak"];}
+    if(v>=s)return[2,"b-strong","strong"];if(v>=o)return[1,"b-ok","acceptable"];if(v>=w)return[0,"b-watch","watch"];return[-1,"b-watch","weak"];};
+  const M={lev:{k:"Debt / EBITDA",v:xx(lev),band:band(lev,2.5,3.5,4.5,true)},
+    dscr:{k:"DSCR",v:xx(dscr),band:band(dscr,1.75,1.35,1.15,false)},
+    cur:{k:"Current ratio",v:xx(cur),band:band(cur,1.5,1.2,1.0,false)},
+    margin:{k:"EBITDA margin",v:pct(margin),band:band(margin,.18,.10,.05,false)},
+    growth:{k:"Revenue growth",v:pct(growth),band:band(growth,.08,.02,-.02,false)},
+    ltv:{k:"Facility LTV",v:pct(ltv),band:band(ltv,.60,.75,.85,true)}};
+  const score=Object.values(M).reduce((a,m)=>a+m.band[0],0);
+  let grade,pillClass,pillTxt;
+  if(score>=9){grade="BBB";pillClass="sat";pillTxt="Satisfactory";}
+  else if(score>=6){grade="BBB-";pillClass="acc";pillTxt="Acceptable";}
+  else if(score>=3){grade="BB+";pillClass="acc";pillTxt="Acceptable · monitor";}
+  else if(score>=0){grade="BB";pillClass="watch";pillTxt="Watch";}
+  else {grade="B+";pillClass="watch";pillTxt="Substandard";}
+  const cov=[{nm:"Max Debt/EBITDA",limit:"≤ 3.75×",ok:lev<=3.75,head:(3.75-lev).toFixed(2)+"× headroom"},
+    {nm:"Min DSCR",limit:"≥ 1.25×",ok:dscr>=1.25,head:"+"+(dscr-1.25).toFixed(2)+"× headroom"},
+    {nm:"Min current ratio",limit:"≥ 1.10×",ok:cur>=1.10,head:"+"+(cur-1.10).toFixed(2)+" headroom"}];
+  const flags=[];
+  if(ltv>0.75)flags.push("Facility LTV above the 75% policy soft-cap; confirm collateral valuation.");
+  if(lev>3.0)flags.push("Leverage trending toward covenant; confirm forward EBITDA assumptions.");
+  flags.push("Confirm collateral valuation date is current (rolling stock depreciates).");
+  flags.push("Confirm top-customer revenue concentration is within policy (< 25%).");
+  const flags2=flags.slice(0,flags.length>3?3:2);
+  const strong=[],watch=[];
+  for(const m of Object.values(M)){if(m.band[0]===2)strong.push(m.k.toLowerCase()+" ("+m.v+")");if(m.band[0]<=0)watch.push(m.k.toLowerCase()+" ("+m.v+")");}
+  const name=$("f_name").value.trim()||"Borrower";
+  const initials=name.replace(/[^A-Za-z ]/g,"").split(/\s+/).filter(Boolean).slice(0,3).map(w=>w[0].toUpperCase()).join("")||"BR";
+  return {revL,revN,eb,debt,ca,cl,ds,coll,fac,growth,margin,lev,cur,dscr,ltv,M,score,grade,pillClass,pillTxt,cov,flags:flags2,strong,watch,
+    name,initials,sector:$("f_sector").value.trim()||"n/a",purpose:$("f_purpose").value.trim()||"general corporate purposes"};
+}
+
+let feedHTML="";
+function feed(html){feedHTML+="<div>"+html+"</div>";$("feed").innerHTML=feedHTML;$("feed").scrollTop=$("feed").scrollHeight;}
+const tstamp=()=>{const d=new Date();return "<span class='t'>"+d.toLocaleTimeString([], {hour12:false})+"</span> ";};
+function setProgress(n){[...$("segs").children].forEach((s,i)=>s.classList.toggle("on",i<n));$("progNum").textContent=n+" / 5";}
+
+function renderAgents(){
+  $("segs").innerHTML=AGENTS.map(()=>'<span class="seg"></span>').join("");
+  $("alist").innerHTML=AGENTS.map((a,i)=>`<div class="aln" id="ag_${a.id}">
+    <span class="ai">[${i+1}]</span><span class="an">${a.fn}</span><span class="ad">${dots(40)}</span>
+    <span class="as" id="stt_${a.id}"><span class="q">queued</span></span><span class="res" id="res_${a.id}"></span></div>`).join("");
+}
+function setAgent(id,state,res){const row=$("ag_"+id);
+  row.className="aln "+(state==="active"?"active":state==="done"?"done":"");
+  $("stt_"+id).innerHTML=state==="active"?'<span class="wk">working</span><span class="blk"></span>':state==="done"?'<span class="ok">ok</span>':'<span class="q">queued</span>';
+  if(res!==undefined)$("res_"+id).textContent=res?("· "+res):"";}
+
+function buildMemo(d){
+  const facT=money(d.fac);
+  const join=arr=>arr.length>1?arr.slice(0,-1).join(", ")+" and "+arr.slice(-1):(arr[0]||"");
+  return [
+    ["01 · Borrower overview",`<span class="num">${d.name}</span> operates in ${d.sector.toLowerCase()}. The request is a <span class="num">${facT}</span> facility to ${d.purpose.toLowerCase()}. Trailing revenue is <span class="num">${money(d.revN)}</span>, up from <span class="num">${money(d.revL)}</span> the prior year (<span class="num">${pct(d.growth)}</span>).`],
+    ["02 · Facility",`Requested <span class="num">${facT}</span> committed facility, proposed as a secured term facility ranking ahead of unsecured debt and secured by the financed assets and a general security agreement.`],
+    ["03 · Financial analysis",`Revenue grew <span class="num">${pct(d.growth)}</span> to <span class="num">${money(d.revN)}</span> at an EBITDA margin of <span class="num">${pct(d.margin)}</span> (<span class="num">${money(d.eb)}</span>). Leverage <span class="num">${xx(d.lev)}</span> Debt/EBITDA, coverage <span class="num">${xx(d.dscr)}</span> DSCR, current ratio <span class="num">${xx(d.cur)}</span>.`],
+    ["04 · Risk rating",`Indicative grade <span class="num">${d.grade}</span> (${d.pillTxt}). ${d.strong.length?("Supported by "+join(d.strong)+". "):""}${d.watch.length?("<span class='flag'>Watch: "+join(d.watch)+".</span> "):"No metric in a watch band. "}Model-derived from a transparent rubric; requires officer validation.`],
+    ["05 · Covenants",d.cov.map(c=>`${c.ok?"✓":"<span class='flag'>✗</span>"} ${c.nm} (${c.limit}), <span class="num">${c.head}</span>`).join("<br>")],
+    ["06 · Compliance & recommendation",`Compliance passed with ${d.flags.length} item${d.flags.length>1?"s":""} flagged for a human:<br>`+d.flags.map(f=>`&nbsp;&nbsp;<span class="flag">›</span> ${f}`).join("<br>")+`<br><br>Recommend proceeding to full credit review and approval of the ${facT} facility, subject to the conditions above and <span class="num">credit-officer sign-off</span>.`]
+  ];
+}
+function renderMemo(d,sections){
+  const dt=new Date(),mm=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  $("memoRef").textContent="CF-"+dt.getFullYear()+String(dt.getMonth()+1).padStart(2,"0")+String(dt.getDate()).padStart(2,"0")+"-"+d.initials;
+  $("memoDate").textContent=mm[dt.getMonth()]+" "+dt.getDate()+", "+dt.getFullYear();
+  $("memoTitle").innerHTML=`${d.name}<small>commercial credit facility · for human review</small>`;
+  $("ratingV").textContent=d.grade;
+  const pill=$("ratingPill");pill.className="pill "+d.pillClass;pill.textContent=d.pillTxt;
+  $("memoBody").innerHTML=sections.map(s=>`<div class="sec"><h3>${s[0]}</h3><p>${s[1]}</p></div>`).join("");
+  const srcs=["core banking: facility history","audited financials FY-2…FY0","T-12 management accounts","covenant compliance certs","commercial bureau (D&B / Equifax)",`sector outlook: ${d.sector.toLowerCase()}`,"CIBC credit policy v4.2","collateral & security register"];
+  $("sources").innerHTML=srcs.map(s=>`<li>${s}</li>`).join("");
+}
+
+async function liveDraft(d){
+  const prompt=`You are a CIBC commercial credit analyst. Write a credit memo as STRICT JSON only (no markdown): an array of 6 [heading, html_body] pairs for sections "01 · Borrower overview","02 · Facility","03 · Financial analysis","04 · Risk rating","05 · Covenants","06 · Compliance & recommendation". Each body 1-2 sentences, wrap figures in <span class="num">...</span>. Use ONLY: borrower=${d.name}; sector=${d.sector}; purpose=${d.purpose}; facility=${money(d.fac)}; rev last=${money(d.revL)}; rev this=${money(d.revN)} (growth ${pct(d.growth)}); EBITDA=${money(d.eb)} (margin ${pct(d.margin)}); Debt/EBITDA=${xx(d.lev)}; DSCR=${xx(d.dscr)}; current=${xx(d.cur)}; LTV=${pct(d.ltv)}; grade=${d.grade} (${d.pillTxt}); flags=${d.flags.join("; ")}. Recommend proceeding subject to credit-officer sign-off.`;
+  const ctrl=new AbortController(),to=setTimeout(()=>ctrl.abort(),22000);
+  try{const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json"},signal:ctrl.signal,
+      body:JSON.stringify({model:"claude-sonnet-4-6",max_tokens:1100,messages:[{role:"user",content:prompt}]})});
+    clearTimeout(to);const j=await r.json();
+    let t=(j.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("\n").replace(/```json|```/g,"").trim();
+    const arr=JSON.parse(t);if(Array.isArray(arr)&&arr.length>=5)return arr.map(x=>[x[0]||x.heading,x[1]||x.body]);
+  }catch(e){clearTimeout(to);}return null;}
+
+let running=false;
+async function run(){
+  if(running)return;running=true;
+  $("run").disabled=true;$("empty").style.display="none";
+  $("memo").classList.remove("show");$("spread").classList.remove("show");
+  $("stamp").classList.remove("show");$("gate").classList.remove("locked");
+  $("feed").style.display="block";feedHTML="";$("feed").innerHTML="";
+  $("wireHint").textContent="running";
+  renderAgents();setProgress(0);
+  const d=compute();
+
+  $("orchline").classList.add("show");$("orchst").innerHTML='planning memo · decomposing tasks<span class="cur"></span>';
+  feed(tstamp()+"<span class='k'>orchestrator</span> received "+d.name+" · "+money(d.fac));
+  await sleep(620);
+  feed(tstamp()+"<span class='k'>orchestrator</span> decomposed memo → delegated 5 specialists (parallel)");
+  $("orchst").innerHTML='delegating to specialists<span class="cur"></span>';
+
+  setAgent("data","active");
+  feed(tstamp()+"<span class='k'>tool_use</span> data_retrieval.fetch(financials, covenants) · <span class='k'>RAG</span> 7 chunks");
+  await sleep(680);setAgent("data","done","3yr financials + covenants");setProgress(1);
+
+  setAgent("fin","active");await sleep(720);
+  setAgent("fin","done",`lev ${xx(d.lev)} · DSCR ${xx(d.dscr)}`);setProgress(2);
+  feed(tstamp()+"<span class='k'>tool_use</span> financial_analysis.spread() · 6 ratios");
+
+  setAgent("risk","active");await sleep(660);
+  const breach=d.cov.some(c=>!c.ok);
+  setAgent("risk","done",`grade ${d.grade} · ${breach?"breach":"clear"}`);setProgress(3);
+  feed(tstamp()+"<span class='k'>reflection</span> risk.assess() · "+d.grade+" from rubric (score "+d.score+")");
+
+  $("spreadRows").innerHTML=Object.values(d.M).map(m=>`<div class="srow"><span class="sk">${m.k}</span><span class="sv">${m.v}</span><span class="bchip ${m.band[1]}">${m.band[2]}</span></div>`).join("");
+  $("spread").classList.add("show");
+
+  setAgent("draft","active");
+  let sections=buildMemo(d),usedLive=false;
+  if(MODE==="live"){setAgent("draft","active","querying claude…");const live=await liveDraft(d);
+    if(live){sections=live;usedLive=true;}else{$("note").className="note show";$("note").textContent="live ai needs an api proxy, so this public demo used the on-device draft.";}
+  }else{await sleep(760);}
+  setAgent("draft","done",usedLive?"narrative (claude)":"6 sections grounded");setProgress(4);
+  feed(tstamp()+"<span class='k'>tool_use</span> drafting.compose(6)"+(usedLive?" · model=claude":" · grounded"));
+
+  setAgent("comp","active");await sleep(700);
+  setAgent("comp","done",`${d.flags.length} flagged`);setProgress(5);
+  feed(tstamp()+"<span class='k'>reflection</span> compliance.check() · 3 policy · <span class='fl'>"+d.flags.length+" flags</span>");
+
+  $("orchst").innerHTML='draft filed · routed to human in the loop';
+  $("wireHint").textContent="awaiting decision";
+  feed(tstamp()+"<span class='k'>human_in_the_loop</span> awaiting credit-officer decision");
+
+  renderMemo(d,sections);
+  $("memo").classList.add("show");
+  $("gateLabel").innerHTML="<b>Human in the loop</b>: a credit officer decides. Nothing is final without sign-off.";
+  $("memo").scrollIntoView({behavior:"smooth",block:"start"});
+  $("run").disabled=false;running=false;
+}
+$("run").addEventListener("click",run);
+
+$("approve").addEventListener("click",()=>{$("stamp").classList.add("show");$("gate").classList.add("locked");
+  $("gateLabel").innerHTML="<b>Approved</b>: officer sign-off recorded. Memo is final.";
+  $("wireHint").textContent="approved";
+  feed(tstamp()+"<span class='ok'>human_in_the_loop APPROVED</span> · officer sign-off · memo finalised");});
+$("reqChanges").addEventListener("click",async()=>{
+  feed(tstamp()+"<span class='fl'>human_in_the_loop returned for changes</span> · re-running drafting + compliance");
+  setAgent("draft","active","revising…");setAgent("comp","queued");
+  await sleep(700);setAgent("draft","done","6 sections re-drafted");
+  setAgent("comp","active");await sleep(600);const d=compute();setAgent("comp","done",`${d.flags.length} flagged`);
+  feed(tstamp()+"<span class='k'>orchestrator</span> revised draft routed back to human");});
+</script>
