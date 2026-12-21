@@ -26,6 +26,8 @@ Open `index.html`, or use the link above. Enter a borrower and eight financial f
 - Six ratios are computed in the browser from your inputs: Debt/EBITDA, DSCR, current ratio, EBITDA margin, revenue growth and facility loan-to-value.
 - The ratios are scored against a fixed rubric to give an indicative grade, and three covenants are checked with their headroom.
 - A six-section memo is drafted, and nothing is final until a person clicks Approve or Request changes.
+- The recommendation follows the numbers. A covenant breach or a B+ grade is not recommended for approval, and a BB is referred to senior credit.
+- If revenue, the facility amount, debt service or current liabilities are missing, it asks for them instead of running.
 
 What is real and what is simulated: the ratios, the grade, the covenant checks and the flags are calculated from whatever you type in. The agent steps, the retrieval and the source list are scripted to show how the workflow would run. The sample borrower is made up.
 

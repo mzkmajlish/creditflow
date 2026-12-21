@@ -1,5 +1,6 @@
 <html lang="en">
 <head>
+<link rel="icon" href="data:,"/>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CreditFlow · credit operations desk</title>
@@ -299,15 +300,15 @@ $("reset").addEventListener("click",()=>{const d={f_name:"Maple Ridge Logistics 
 function compute(){
   const revL=num($("f_revL").value),revN=num($("f_revN").value),eb=num($("f_ebitda").value),debt=num($("f_debt").value),
     ca=num($("f_ca").value),cl=num($("f_cl").value),ds=num($("f_ds").value),coll=num($("f_coll").value),fac=num($("f_facility").value);
-  const growth=revL>0?revN/revL-1:0,margin=revN>0?eb/revN:0,lev=eb>0?debt/eb:99,cur=cl>0?ca/cl:99,dscr=ds>0?eb/ds:99,ltv=coll>0?fac/coll:99;
+  const growth=revL>0?revN/revL-1:0,margin=revN>0?eb/revN:0,lev=eb>0?debt/eb:Infinity,cur=cl>0?ca/cl:Infinity,dscr=ds>0?eb/ds:Infinity,ltv=coll>0?fac/coll:Infinity;
   const band=(v,s,o,w,hw)=>{if(hw){if(v<=s)return[2,"b-strong","strong"];if(v<=o)return[1,"b-ok","acceptable"];if(v<=w)return[0,"b-watch","watch"];return[-1,"b-watch","weak"];}
     if(v>=s)return[2,"b-strong","strong"];if(v>=o)return[1,"b-ok","acceptable"];if(v>=w)return[0,"b-watch","watch"];return[-1,"b-watch","weak"];};
-  const M={lev:{k:"Debt / EBITDA",v:xx(lev),band:band(lev,2.5,3.5,4.5,true)},
-    dscr:{k:"DSCR",v:xx(dscr),band:band(dscr,1.75,1.35,1.15,false)},
-    cur:{k:"Current ratio",v:xx(cur),band:band(cur,1.5,1.2,1.0,false)},
+  const M={lev:{k:"Debt / EBITDA",v:eb>0?xx(lev):"n.m.",band:band(lev,2.5,3.5,4.5,true)},
+    dscr:{k:"DSCR",v:isFinite(dscr)?xx(dscr):"n/a",band:band(dscr,1.75,1.35,1.15,false)},
+    cur:{k:"Current ratio",v:isFinite(cur)?xx(cur):"n/a",band:band(cur,1.5,1.2,1.0,false)},
     margin:{k:"EBITDA margin",v:pct(margin),band:band(margin,.18,.10,.05,false)},
-    growth:{k:"Revenue growth",v:pct(growth),band:band(growth,.08,.02,-.02,false)},
-    ltv:{k:"Facility LTV",v:pct(ltv),band:band(ltv,.60,.75,.85,true)}};
+    growth:{k:"Revenue growth",v:revL>0?pct(growth):"n/a",band:band(growth,.08,.02,-.02,false)},
+    ltv:{k:"Facility LTV",v:coll>0?pct(ltv):"unsecured",band:band(ltv,.60,.75,.85,true)}};
   const score=Object.values(M).reduce((a,m)=>a+m.band[0],0);
   let grade,pillClass,pillTxt;
   if(score>=9){grade="BBB";pillClass="sat";pillTxt="Satisfactory";}
@@ -315,20 +316,25 @@ function compute(){
   else if(score>=3){grade="BB+";pillClass="acc";pillTxt="Acceptable · monitor";}
   else if(score>=0){grade="BB";pillClass="watch";pillTxt="Watch";}
   else {grade="B+";pillClass="watch";pillTxt="Substandard";}
-  const cov=[{nm:"Max Debt/EBITDA",limit:"≤ 3.75×",ok:lev<=3.75,head:(3.75-lev).toFixed(2)+"× headroom"},
-    {nm:"Min DSCR",limit:"≥ 1.25×",ok:dscr>=1.25,head:"+"+(dscr-1.25).toFixed(2)+"× headroom"},
-    {nm:"Min current ratio",limit:"≥ 1.10×",ok:cur>=1.10,head:"+"+(cur-1.10).toFixed(2)+" headroom"}];
+  const room=(ok,gap,none)=>!isFinite(gap)?none:ok?Math.abs(gap).toFixed(2)+"× headroom":"breach by "+Math.abs(gap).toFixed(2)+"×";
+  const cov=[{nm:"Max Debt/EBITDA",limit:"≤ 3.75×",ok:lev<=3.75,head:room(lev<=3.75,3.75-lev,"breach, EBITDA is not positive")},
+    {nm:"Min DSCR",limit:"≥ 1.25×",ok:dscr>=1.25,head:room(dscr>=1.25,dscr-1.25,"no debt service entered")},
+    {nm:"Min current ratio",limit:"≥ 1.10×",ok:cur>=1.10,head:room(cur>=1.10,cur-1.10,"no current liabilities entered")}];
+  const breaches=cov.filter(c=>!c.ok);
   const flags=[];
   if(ltv>0.75)flags.push("Facility LTV above the 75% policy soft-cap; confirm collateral valuation.");
   if(lev>3.0)flags.push("Leverage trending toward covenant; confirm forward EBITDA assumptions.");
   flags.push("Confirm collateral valuation date is current (rolling stock depreciates).");
   flags.push("Confirm top-customer revenue concentration is within policy (< 25%).");
-  const flags2=flags.slice(0,flags.length>3?3:2);
+  // anything that blocks the deal goes first and is never trimmed off the list
+  const must=breaches.map(c=>"Covenant breach: "+c.nm+" ("+c.limit+").");
+  if(!(coll>0))must.push("No collateral entered, so the facility would be unsecured.");
+  const flags2=must.concat(flags.slice(0,flags.length>3?3:2));
   const strong=[],watch=[];
   for(const m of Object.values(M)){if(m.band[0]===2)strong.push(m.k.toLowerCase()+" ("+m.v+")");if(m.band[0]<=0)watch.push(m.k.toLowerCase()+" ("+m.v+")");}
   const name=$("f_name").value.trim()||"Borrower";
   const initials=name.replace(/[^A-Za-z ]/g,"").split(/\s+/).filter(Boolean).slice(0,3).map(w=>w[0].toUpperCase()).join("")||"BR";
-  return {revL,revN,eb,debt,ca,cl,ds,coll,fac,growth,margin,lev,cur,dscr,ltv,M,score,grade,pillClass,pillTxt,cov,flags:flags2,strong,watch,
+  return {revL,revN,eb,debt,ca,cl,ds,coll,fac,growth,margin,lev,cur,dscr,ltv,M,score,grade,pillClass,pillTxt,cov,breaches,flags:flags2,strong,watch,
     name,initials,sector:$("f_sector").value.trim()||"n/a",purpose:$("f_purpose").value.trim()||"general corporate purposes"};
 }
 
@@ -352,12 +358,16 @@ function buildMemo(d){
   const facT=money(d.fac);
   const join=arr=>arr.length>1?arr.slice(0,-1).join(", ")+" and "+arr.slice(-1):(arr[0]||"");
   return [
-    ["01 · Borrower overview",`<span class="num">${d.name}</span> operates in ${d.sector.toLowerCase()}. The request is a <span class="num">${facT}</span> facility to ${d.purpose.toLowerCase()}. Trailing revenue is <span class="num">${money(d.revN)}</span>, up from <span class="num">${money(d.revL)}</span> the prior year (<span class="num">${pct(d.growth)}</span>).`],
+    ["01 · Borrower overview",`<span class="num">${d.name}</span> operates in ${d.sector.toLowerCase()}. The request is a <span class="num">${facT}</span> facility to ${d.purpose.toLowerCase()}. Trailing revenue is <span class="num">${money(d.revN)}</span>${d.revL>0?`, ${d.growth>0.0005?"up from":d.growth<-0.0005?"down from":"level with"} <span class="num">${money(d.revL)}</span> the prior year (<span class="num">${pct(d.growth)}</span>)`:"; no prior-year figure was provided"}.`],
     ["02 · Facility",`Requested <span class="num">${facT}</span> committed facility, proposed as a secured term facility ranking ahead of unsecured debt and secured by the financed assets and a general security agreement.`],
-    ["03 · Financial analysis",`Revenue grew <span class="num">${pct(d.growth)}</span> to <span class="num">${money(d.revN)}</span> at an EBITDA margin of <span class="num">${pct(d.margin)}</span> (<span class="num">${money(d.eb)}</span>). Leverage <span class="num">${xx(d.lev)}</span> Debt/EBITDA, coverage <span class="num">${xx(d.dscr)}</span> DSCR, current ratio <span class="num">${xx(d.cur)}</span>.`],
+    ["03 · Financial analysis",`Revenue ${d.revL>0?(d.growth>=0?"grew":"fell")+` <span class="num">${pct(Math.abs(d.growth))}</span> to`:"was"} <span class="num">${money(d.revN)}</span> at an EBITDA margin of <span class="num">${pct(d.margin)}</span> (<span class="num">${money(d.eb)}</span>). Leverage <span class="num">${d.M.lev.v}</span> Debt/EBITDA, coverage <span class="num">${d.M.dscr.v}</span> DSCR, current ratio <span class="num">${d.M.cur.v}</span>.`],
     ["04 · Risk rating",`Indicative grade <span class="num">${d.grade}</span> (${d.pillTxt}). ${d.strong.length?("Supported by "+join(d.strong)+". "):""}${d.watch.length?("<span class='flag'>Watch: "+join(d.watch)+".</span> "):"No metric in a watch band. "}Model-derived from a transparent rubric; requires officer validation.`],
     ["05 · Covenants",d.cov.map(c=>`${c.ok?"✓":"<span class='flag'>✗</span>"} ${c.nm} (${c.limit}), <span class="num">${c.head}</span>`).join("<br>")],
-    ["06 · Compliance & recommendation",`Compliance passed with ${d.flags.length} item${d.flags.length>1?"s":""} flagged for a human:<br>`+d.flags.map(f=>`&nbsp;&nbsp;<span class="flag">›</span> ${f}`).join("<br>")+`<br><br>Recommend proceeding to full credit review and approval of the ${facT} facility, subject to the conditions above and <span class="num">credit-officer sign-off</span>.`]
+    ["06 · Compliance & recommendation",`Compliance ${d.breaches.length?"did not pass":"passed"}, with ${d.flags.length} item${d.flags.length>1?"s":""} flagged for a human:<br>`+d.flags.map(f=>`&nbsp;&nbsp;<span class="flag">›</span> ${f}`).join("<br>")+`<br><br>`+(d.breaches.length||d.grade==="B+"
+      ?`Recommend the ${facT} request does not proceed as structured. ${d.breaches.length?"The covenant breach"+(d.breaches.length>1?"es":"")+" above":"The rating"} would need to be resolved first, for example with a smaller facility, more collateral or a guarantee. The decision stays with the <span class="num">credit officer</span>.`
+      :d.grade==="BB"
+      ?`Recommend referral to senior credit before any approval of the ${facT} facility, with tighter covenants and reporting, subject to <span class="num">credit-officer sign-off</span>.`
+      :`Recommend proceeding to full credit review and approval of the ${facT} facility, subject to the conditions above and <span class="num">credit-officer sign-off</span>.`)]
   ];
 }
 function renderMemo(d,sections){
@@ -373,7 +383,7 @@ function renderMemo(d,sections){
 }
 
 async function liveDraft(d){
-  const prompt=`You are a CIBC commercial credit analyst. Write a credit memo as STRICT JSON only (no markdown): an array of 6 [heading, html_body] pairs for sections "01 · Borrower overview","02 · Facility","03 · Financial analysis","04 · Risk rating","05 · Covenants","06 · Compliance & recommendation". Each body 1-2 sentences, wrap figures in <span class="num">...</span>. Use ONLY: borrower=${d.name}; sector=${d.sector}; purpose=${d.purpose}; facility=${money(d.fac)}; rev last=${money(d.revL)}; rev this=${money(d.revN)} (growth ${pct(d.growth)}); EBITDA=${money(d.eb)} (margin ${pct(d.margin)}); Debt/EBITDA=${xx(d.lev)}; DSCR=${xx(d.dscr)}; current=${xx(d.cur)}; LTV=${pct(d.ltv)}; grade=${d.grade} (${d.pillTxt}); flags=${d.flags.join("; ")}. Recommend proceeding subject to credit-officer sign-off.`;
+  const prompt=`You are a CIBC commercial credit analyst. Write a credit memo as STRICT JSON only (no markdown): an array of 6 [heading, html_body] pairs for sections "01 · Borrower overview","02 · Facility","03 · Financial analysis","04 · Risk rating","05 · Covenants","06 · Compliance & recommendation". Each body 1-2 sentences, wrap figures in <span class="num">...</span>. Use ONLY: borrower=${d.name}; sector=${d.sector}; purpose=${d.purpose}; facility=${money(d.fac)}; rev last=${money(d.revL)}; rev this=${money(d.revN)} (growth ${pct(d.growth)}); EBITDA=${money(d.eb)} (margin ${pct(d.margin)}); Debt/EBITDA=${d.M.lev.v}; DSCR=${d.M.dscr.v}; current=${d.M.cur.v}; LTV=${pct(d.ltv)}; grade=${d.grade} (${d.pillTxt}); flags=${d.flags.join("; ")}. Recommend proceeding subject to credit-officer sign-off.`;
   const ctrl=new AbortController(),to=setTimeout(()=>ctrl.abort(),22000);
   try{const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json"},signal:ctrl.signal,
       body:JSON.stringify({model:"claude-sonnet-4-6",max_tokens:1100,messages:[{role:"user",content:prompt}]})});
@@ -384,7 +394,11 @@ async function liveDraft(d){
 
 let running=false;
 async function run(){
-  if(running)return;running=true;
+  if(running)return;
+  const need=[["f_revN","Rev this yr"],["f_facility","Facility"],["f_ds","Debt service"],["f_cl","Curr. liab."]].filter(([id])=>!(num($(id).value)>0)).map(([,label])=>label);
+  if(need.length){$("note").className="note show";$("note").textContent="fill in "+need.join(", ")+" (above zero) before running.";$(({"Rev this yr":"f_revN","Facility":"f_facility","Debt service":"f_ds","Curr. liab.":"f_cl"})[need[0]]).focus();return;}
+  if(MODE!=="live")$("note").className="note";
+  running=true;
   $("run").disabled=true;$("empty").style.display="none";
   $("memo").classList.remove("show");$("spread").classList.remove("show");
   $("stamp").classList.remove("show");$("gate").classList.remove("locked");
@@ -404,7 +418,7 @@ async function run(){
   await sleep(680);setAgent("data","done","3yr financials + covenants");setProgress(1);
 
   setAgent("fin","active");await sleep(720);
-  setAgent("fin","done",`lev ${xx(d.lev)} · DSCR ${xx(d.dscr)}`);setProgress(2);
+  setAgent("fin","done",`lev ${d.M.lev.v} · DSCR ${d.M.dscr.v}`);setProgress(2);
   feed(tstamp()+"<span class='k'>tool_use</span> financial_analysis.spread() · 6 ratios");
 
   setAgent("risk","active");await sleep(660);
